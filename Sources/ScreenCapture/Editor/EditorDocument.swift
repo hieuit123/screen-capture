@@ -702,6 +702,16 @@ final class EditorDocument {
         isDirty = false
     }
 
+    /// True for files in ScreenCapture/images. Other images (opened via Edit Image or Finder) are the user's own files.
+    var isCapture: Bool {
+        fileURL.deletingLastPathComponent().standardizedFileURL.path == StorageManager.imagesURL.standardizedFileURL.path
+    }
+
+    /// ⌘S can write back to the original file only for formats we can encode (PNG, JPEG, HEIC).
+    var canSaveInPlace: Bool {
+        ["png", "jpg", "jpeg", "heic"].contains(fileURL.pathExtension.lowercased())
+    }
+
     convenience init?(url: URL, beautify: BeautifySettings = BeautifySettings()) {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
