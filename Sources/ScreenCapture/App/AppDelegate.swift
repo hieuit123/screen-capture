@@ -38,6 +38,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppUI {
         model.history.start()
     }
 
+    /// Finder "Open With", or images dropped on the app icon.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls { openEditor(url: url, image: nil, beautify: false) }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { togglePopover() }
         return true
@@ -118,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppUI {
         menu.addItem(item("Recording History…", action: #selector(menuRecordingHistory)))
         menu.addItem(item("Screenshot History…", action: #selector(menuScreenshotHistory)))
         menu.addItem(item("Open Capture Folder", action: #selector(menuOpenFolder)))
+        menu.addItem(item("Edit Image…", action: #selector(chooseImageToEdit)))
         menu.addItem(.separator())
         let postCaptureItem = item("Show Preview After Capture", action: #selector(menuTogglePostCapture))
         postCaptureItem.state = model.settings.showPostCapturePanel ? .on : .off
@@ -166,6 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppUI {
             openItem: { [weak self] item in self?.open(item) },
             openSettings: { [weak self] in self?.openSettings() },
             openFolder: { [weak self] in self?.openCaptureFolder() },
+            openImage: { [weak self] in self?.chooseImageToEdit() },
             quit: { NSApp.terminate(nil) })
         let hosting = NSHostingController(rootView: view)
         hosting.sizingOptions = [.preferredContentSize]
@@ -183,6 +190,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppUI {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
+    }
+
+    /// Lets the user pick any image file (not only captures) and opens it in the editor.
+    @objc func chooseImageToEdit() {
+        dismissPopover()
+        NSApp.activate()
+        let panel = NSOpenPanel()
+        panel.title = "Edit Image"
+        panel.prompt = "Edit"
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls { openEditor(url: url, image: nil, beautify: false) }
     }
 
     private func openCaptureFolder() {
@@ -342,7 +363,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppUI {
         let controller = EditorWindowController(document: document, settings: model.settings)
         controller.onFinish = { [weak self] action, image, displayID in
             let title = action == .copied ? "Copied to clipboard" : "Saved"
-            let subtitle = action == .copied ? "Also saved to ScreenCapture/images · Click to edit" : "ScreenCapture/images · Click to edit"
+            let subtitle: String
+            if document.isCapture {
+                subtitle = action == .copied ? "Also saved to ScreenCapture/images · Click to edit" : "ScreenCapture/images · Click to edit"
+            } else {
+                subtitle = action == .copied ? "Click to edit" : "\(url.deletingLastPathComponent().lastPathComponent) · Click to edit"
+            }
             self?.quickToast.show(image: image, title: title, subtitle: subtitle, on: displayID ?? CGMainDisplayID()) {
                 self?.openEditor(url: url, image: nil, beautify: false)
             }
@@ -425,6 +451,7 @@ enum MainMenu {
         main.addItem(submenu: appMenu, title: "ScreenCapture")
 
         let fileMenu = NSMenu(title: "File")
+        fileMenu.addItem(withTitle: "Edit Image…", action: #selector(AppDelegate.chooseImageToEdit), keyEquivalent: "o")
         fileMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         main.addItem(submenu: fileMenu, title: "File")
 

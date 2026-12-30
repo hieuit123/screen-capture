@@ -100,6 +100,10 @@ struct EditorView: View {
     }
 
     private func save() {
+        guard doc.canSaveInPlace else {
+            saveAs()
+            return
+        }
         guard let image = doc.renderOutput() else { return }
         Task {
             do {
@@ -113,13 +117,14 @@ struct EditorView: View {
 
     /// Closes the editor after copy/save when enabled in Settings, otherwise shows an inline confirmation.
     private func finishOrFlash(_ action: EditorFinishAction, _ image: CGImage) {
-        guard settings.closeEditorAfterCopyOrSave else {
+        // Copying never writes the user's own image, so closing would drop the edits.
+        guard settings.closeEditorAfterCopyOrSave, action == .saved || doc.isCapture || !doc.isDirty else {
             flash(action == .copied ? "Copied to clipboard" : "Saved")
             return
         }
         Task {
-            // Keep the file in History identical to what was copied.
-            if action == .copied, doc.isDirty { try? await doc.save(rendered: image) }
+            // Keep the file in History identical to what was copied. The user's own images are only written on ⌘S.
+            if action == .copied, doc.isDirty, doc.isCapture { try? await doc.save(rendered: image) }
             onFinish(action, image)
         }
     }

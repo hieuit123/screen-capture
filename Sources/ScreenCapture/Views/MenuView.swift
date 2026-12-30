@@ -6,6 +6,7 @@ struct MenuView: View {
     let openItem: (CaptureItem) -> Void
     let openSettings: () -> Void
     let openFolder: () -> Void
+    let openImage: () -> Void
     let quit: () -> Void
 
     @Namespace private var kindNamespace
@@ -164,6 +165,8 @@ struct MenuView: View {
         HStack(spacing: 8) {
             Button("History", systemImage: "clock.arrow.circlepath") { openHistory(model.settings.lastActionKind) }
             Button("Folder", systemImage: "folder") { openFolder() }
+            Button("Edit Image", systemImage: "photo.badge.plus") { openImage() }
+                .help("Open any image file in the editor")
             Spacer()
             Button("Quit", systemImage: "power") { quit() }
         }
