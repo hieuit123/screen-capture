@@ -18,7 +18,7 @@ The source is [docs/install-guide.svg](docs/install-guide.svg).
 
 - **Record or screenshot** from a compact menu bar panel.
 - **Sources:** a whole screen, a single window, a single app (only that app's windows and audio), or a dragged **area**.
-- **Area selection:** a red selection frame with crosshair guides and a live pixel-size label. For screenshots, capture happens on release (like ⌘⇧4). For recordings you can move or resize the frame, then press **Start Recording** or Return. A single click selects the whole screen, and Esc cancels.
+- **Area selection:** a red selection frame with crosshair guides and a live pixel-size label. For screenshots, capture happens on release (like ⌘⇧4). For recordings you can move or resize the frame, then press **Start Recording** or Return. A single click selects the whole screen, and Esc cancels. Area screenshots, Capture Text and Pin freeze the screen first, so a tooltip or other hover state you're showing stays in the shot (turn off in Settings › General › Screenshots).
 - **Frame rate:** 15 / 24 / 30 / 60 / 120 fps.
 - **Quality:** Low (50% resolution), Medium (75%), High (native), Best (native, maximum bitrate). The panel shows the resulting resolution and bitrate. Other options: HEVC or H.264, MP4 or MOV.
 - **Audio:** system audio and/or microphone, each on its own track, with a microphone picker. The cursor can be shown or hidden.

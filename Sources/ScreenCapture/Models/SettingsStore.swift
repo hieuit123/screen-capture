@@ -17,6 +17,8 @@ final class SettingsStore {
     var codec: VideoCodec { didSet { defaults.set(codec.rawValue, forKey: Keys.codec) } }
     var container: VideoContainer { didSet { defaults.set(container.rawValue, forKey: Keys.container) } }
     var showsCursor: Bool { didSet { defaults.set(showsCursor, forKey: Keys.showsCursor) } }
+    /// Freeze the screen before the area overlay appears, so hover states (tooltips, menus) stay in the capture.
+    var freezeScreenForArea: Bool { didSet { defaults.set(freezeScreenForArea, forKey: Keys.freezeScreen) } }
     var captureSystemAudio: Bool { didSet { defaults.set(captureSystemAudio, forKey: Keys.systemAudio) } }
     var captureMicrophone: Bool { didSet { defaults.set(captureMicrophone, forKey: Keys.microphone) } }
     var microphoneID: String { didSet { defaults.set(microphoneID, forKey: Keys.microphoneID) } }
@@ -74,6 +76,7 @@ final class SettingsStore {
         codec = VideoCodec(rawValue: d.string(forKey: Keys.codec) ?? "") ?? .hevc
         container = VideoContainer(rawValue: d.string(forKey: Keys.container) ?? "") ?? .mp4
         showsCursor = d.object(forKey: Keys.showsCursor) as? Bool ?? true
+        freezeScreenForArea = d.object(forKey: Keys.freezeScreen) as? Bool ?? true
         captureSystemAudio = d.object(forKey: Keys.systemAudio) as? Bool ?? false
         captureMicrophone = d.object(forKey: Keys.microphone) as? Bool ?? false
         microphoneID = d.string(forKey: Keys.microphoneID) ?? ""
@@ -115,6 +118,7 @@ final class SettingsStore {
         static let codec = "codec"
         static let container = "container"
         static let showsCursor = "showsCursor"
+        static let freezeScreen = "freezeScreenForArea"
         static let systemAudio = "captureSystemAudio"
         static let microphone = "captureMicrophone"
         static let microphoneID = "microphoneID"

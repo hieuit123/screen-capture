@@ -42,15 +42,16 @@ final class AreaSelector {
         escapeHotKey = nil
     }
 
-    func selectArea(mode: AreaSelectionMode) async -> AreaSelection? {
+    /// `frozen`: a snapshot per display, shown behind the overlay instead of the live screen.
+    func selectArea(mode: AreaSelectionMode, frozen: [CGDirectDisplayID: CGImage] = [:]) async -> AreaSelection? {
         guard continuation == nil else { return nil }
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
-            present(mode: mode)
+            present(mode: mode, frozen: frozen)
         }
     }
 
-    private func present(mode: AreaSelectionMode) {
+    private func present(mode: AreaSelectionMode, frozen: [CGDirectDisplayID: CGImage]) {
         for screen in NSScreen.screens {
             guard let displayID = screen.displayID else { continue }
             // A non-activating panel can become key (to receive Esc/Return) even while another app is active.
@@ -73,7 +74,7 @@ final class AreaSelector {
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
 
             let view = SelectionView(frame: CGRect(origin: .zero, size: screen.frame.size), mode: mode,
-                                     backingScale: screen.backingScaleFactor)
+                                     backingScale: screen.backingScaleFactor, frozen: frozen[displayID])
             view.onBegin = { [weak self, weak view] in
                 self?.views.forEach { if $0 !== view { $0.clearSelection() } }
             }
@@ -136,14 +137,16 @@ private final class SelectionView: NSView {
 
     private let mode: AreaSelectionMode
     private let backingScale: CGFloat
+    private let frozen: CGImage?
     private var selection: CGRect?
     private var interaction: Interaction = .none
     private var mouse: CGPoint?
     private var toolbar: NSView?
 
-    init(frame: CGRect, mode: AreaSelectionMode, backingScale: CGFloat) {
+    init(frame: CGRect, mode: AreaSelectionMode, backingScale: CGFloat, frozen: CGImage?) {
         self.mode = mode
         self.backingScale = backingScale
+        self.frozen = frozen
         super.init(frame: frame)
     }
 
@@ -393,6 +396,7 @@ private final class SelectionView: NSView {
     // MARK: Drawing
 
     override func draw(_ dirtyRect: NSRect) {
+        drawFrozen(in: bounds)
         NSColor.black.withAlphaComponent(0.4).setFill()
         bounds.fill()
 
@@ -405,9 +409,13 @@ private final class SelectionView: NSView {
             return
         }
 
-        // Keep a tiny alpha so the window server still delivers mouse events inside the hole.
-        NSColor(white: 1, alpha: 0.01).setFill()
-        selection.fill(using: .copy)
+        if frozen != nil {
+            drawFrozen(in: selection)
+        } else {
+            // Keep a tiny alpha so the window server still delivers mouse events inside the hole.
+            NSColor(white: 1, alpha: 0.01).setFill()
+            selection.fill(using: .copy)
+        }
 
         let border = NSBezierPath(rect: selection.insetBy(dx: -1, dy: -1))
         border.lineWidth = 2
@@ -430,6 +438,18 @@ private final class SelectionView: NSView {
 
         let labelY = selection.minY - 18 > bounds.minY ? selection.minY - 18 : selection.minY + 18
         drawPill(sizeLabel(for: selection), center: CGPoint(x: selection.midX, y: labelY))
+    }
+
+    /// Draws the frozen snapshot, clipped to `clip`. The view is flipped, so the image is flipped back.
+    private func drawFrozen(in clip: CGRect) {
+        guard let frozen, let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.clip(to: clip)
+        context.translateBy(x: 0, y: bounds.height)
+        context.scaleBy(x: 1, y: -1)
+        context.interpolationQuality = .high
+        context.draw(frozen, in: bounds)
+        context.restoreGState()
     }
 
     private func drawCrosshair(at point: CGPoint) {
