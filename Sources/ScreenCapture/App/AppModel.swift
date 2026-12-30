@@ -170,9 +170,8 @@ final class AppModel {
             if wasIdle { phase = .preparing }
             defer { if wasIdle { phase = .idle } }
             do {
-                let target = try await resolveTarget(source: .area, mode: .screenshot)
-                let image = try await ScreenshotService.capture(target: target, showsCursor: false)
-                await copyRecognizedText(from: image, displayID: target.areaSelection?.displayID ?? CGMainDisplayID())
+                let (image, area) = try await captureSelectedArea(showsCursor: false)
+                await copyRecognizedText(from: image, displayID: area.displayID)
             } catch CaptureError.cancelled {
                 return
             } catch {
@@ -189,9 +188,8 @@ final class AppModel {
             if wasIdle { phase = .preparing }
             defer { if wasIdle { phase = .idle } }
             do {
-                let target = try await resolveTarget(source: .area, mode: .screenshot)
-                let image = try await ScreenshotService.capture(target: target, showsCursor: false)
-                ui?.pin(image: image, sourceURL: nil, at: target.areaSelection?.globalFrame)
+                let (image, area) = try await captureSelectedArea(showsCursor: false)
+                ui?.pin(image: image, sourceURL: nil, at: area.globalFrame)
             } catch CaptureError.cancelled {
                 return
             } catch {
@@ -236,6 +234,44 @@ final class AppModel {
         // Let the popover / selection overlay disappear from the screen before capturing.
         try? await Task.sleep(for: .milliseconds(source == .area ? 120 : 180))
         return try await CaptureTargetResolver.resolve(source: source, settings: settings, area: area)
+    }
+
+    /// Lets the user drag an area and returns its image. When freezing is on, every display is captured before the
+    /// overlay appears (the overlay takes the mouse, so tooltips and other hover states would vanish otherwise).
+    private func captureSelectedArea(showsCursor: Bool) async throws -> (image: CGImage, area: AreaSelection) {
+        if ui?.isPopoverShown == true {
+            ui?.dismissPopover()
+            try? await Task.sleep(for: .milliseconds(180))
+        }
+        let frozen = settings.freezeScreenForArea ? await snapshotDisplays(showsCursor: showsCursor) : [:]
+        guard let area = await areaSelector.selectArea(mode: .screenshot, frozen: frozen) else { throw CaptureError.cancelled }
+        if let snapshot = frozen[area.displayID], let image = Self.crop(snapshot, to: area) {
+            return (image, area)
+        }
+        // Let the selection overlay disappear from the screen before capturing.
+        try? await Task.sleep(for: .milliseconds(120))
+        let target = try await CaptureTargetResolver.resolve(source: .area, settings: settings, area: area)
+        return (try await ScreenshotService.capture(target: target, showsCursor: showsCursor), area)
+    }
+
+    /// Full captures of every display, keyed by display. Displays that fail are left out (they fall back to a live capture).
+    private func snapshotDisplays(showsCursor: Bool) async -> [CGDirectDisplayID: CGImage] {
+        var images: [CGDirectDisplayID: CGImage] = [:]
+        for id in NSScreen.screens.compactMap(\.displayID) {
+            guard let target = try? await CaptureTargetResolver.resolve(source: .display, settings: settings, area: nil, displayID: id),
+                  target.filter.contentRect.size != .zero,
+                  let image = try? await ScreenshotService.capture(target: target, showsCursor: showsCursor) else { continue }
+            images[id] = image
+        }
+        return images
+    }
+
+    private static func crop(_ image: CGImage, to area: AreaSelection) -> CGImage? {
+        guard let screen = NSScreen.screens.first(where: { $0.displayID == area.displayID }), screen.frame.width > 0 else { return nil }
+        let scale = CGFloat(image.width) / screen.frame.width
+        let rect = CGRect(x: area.rect.minX * scale, y: area.rect.minY * scale,
+                          width: area.rect.width * scale, height: area.rect.height * scale).integral
+        return image.cropping(to: rect)
     }
 
     private func startRecording() async {
@@ -295,6 +331,7 @@ final class AppModel {
 
     private func captureScreenshot(source: CaptureSource) async {
         await saveScreenshot {
+            if source == .area { return try await captureSelectedArea(showsCursor: settings.showsCursor).image }
             let target = try await resolveTarget(source: source, mode: .screenshot)
             return try await ScreenshotService.capture(target: target, showsCursor: settings.showsCursor)
         }

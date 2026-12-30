@@ -54,6 +54,14 @@ private struct GeneralSettingsView: View {
                     ForEach(ImageFormat.allCases) { Text($0.title).tag($0) }
                 }
                 Toggle("Show the mouse cursor", isOn: $settings.showsCursor)
+                Toggle(isOn: $settings.freezeScreenForArea) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Freeze the screen while selecting an area")
+                        Text("Keeps tooltips and other hover states in area screenshots, OCR and pins.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             Section {
                 Picker("Image quality", selection: $settings.fullPageQuality) {
